@@ -10,9 +10,6 @@ REQUIRED_MOUNTPOINTS=(
   "/media/peter/USBBACKUP"
 )
 
-# Wartezeit bei zunächst fehlendem Mountpoint.
-MOUNT_RETRY_SECONDS=60
-
 NOW="$(date '+%F %T')"
 
 JSON_ITEMS=()
@@ -53,26 +50,16 @@ for PART in "${PARTS[@]}"; do
   # Prüfen, ob der Mountpoint wirklich eingehängt ist.
   if ! mountpoint -q "$PART"; then
 
-    echo "$NOW - INFO: $PART zunächst nicht eingehängt, erneute Prüfung in ${MOUNT_RETRY_SECONDS}s" >> "$LOGFILE"
+    # Statusabfragen dürfen bei fehlenden Laufwerken nicht warten.
+    ERROR_TEXT="$PART ist nicht eingehängt"
 
-    sleep "$MOUNT_RETRY_SECONDS"
+    echo "$NOW - FEHLER: $ERROR_TEXT" >> "$LOGFILE"
 
-    NOW="$(date '+%F %T')"
+    JSON_ITEMS+=(
+      "{\"Partition\":\"$PART\",\"value\":0,\"einheit\":\"%\",\"totalHuman\":\"0\",\"usedHuman\":\"0\",\"availableHuman\":\"0\",\"status\":\"nicht eingehängt\"}"
+    )
 
-    if ! mountpoint -q "$PART"; then
-      ERROR_TEXT="$PART ist nicht eingehängt"
-
-      echo "$NOW - FEHLER: $ERROR_TEXT" >> "$LOGFILE"
-
-      JSON_ITEMS+=(
-        "{\"Partition\":\"${PART}\",\"value\":0,\"einheit\":\"%\",\"totalHuman\":\"0\",\"usedHuman\":\"0\",\"availableHuman\":\"0\",\"status\":\"nicht eingehängt\"}"
-      )
-
-      # Fehler nur im JSON und Log melden.
-      continue
-    else
-      echo "$NOW - INFO: $PART ist nach erneuter Prüfung eingehängt" >> "$LOGFILE"
-    fi
+    continue
   fi
 
   # Gesamt, belegt und verfügbar in Bytes abfragen.

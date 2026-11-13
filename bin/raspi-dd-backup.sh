@@ -17,17 +17,39 @@ DB_PASS="sql666sql"
 IMAGE="$BACKUP_DIR/${DATE}_raspi.img.gz"
 MYSQL_DUMP="$BACKUP_DIR/${DATE}_mysql.sql.gz"
 LOGFILE="$BACKUP_BASE/backup.log"
+LOCAL_LOGFILE="/var/log/coh-backup.log"
 LOCKFILE="/var/lock/raspi-dd-backup.lock"
 STATUS_OK="$BACKUP_BASE/ok_${DATE}.txt"
 STATUS_ABORT="$BACKUP_BASE/abgebrochen_${DATE}.txt"
 
 SERVICES=(collect.service heizstab.service mosquitto.service mariadb.service)
 
+# exFAT/FAT/NTFS use mount options instead of per-file Unix permissions.
+BACKUP_UNIX_PERMISSIONS=1
+
+backup_chown() {
+    if [ "$BACKUP_UNIX_PERMISSIONS" -eq 1 ]; then
+        chown "$@"
+    fi
+}
+
+backup_chmod() {
+    if [ "$BACKUP_UNIX_PERMISSIONS" -eq 1 ]; then
+        chmod "$@"
+    fi
+}
+
 SERVICES_STOPPED=0
 SERVICES_RESTORED=0
 
 log() {
-    echo "[$(date '+%F %T')] $*" | tee -a "$LOGFILE"
+    local message="[$(date '+%F %T')] $*"
+    # Always retain the result on the Raspberry, even when the USB target is gone.
+    printf '%s\n' "$message" | tee -a "$LOCAL_LOGFILE"
+    chmod 0644 "$LOCAL_LOGFILE"
+    if mountpoint -q "$BACKUP_BASE"; then
+        printf '%s\n' "$message" >> "$LOGFILE" || true
+    fi
 }
 
 start_services() {
@@ -50,23 +72,23 @@ cleanup() {
         start_services || true
     fi
 
-    if [ -d "$BACKUP_DIR" ]; then
+    if [ "$BACKUP_UNIX_PERMISSIONS" -eq 1 ] && [ -d "$BACKUP_DIR" ]; then
         chown -R peter:peter "$BACKUP_DIR" 2>/dev/null || true
         find "$BACKUP_DIR" -type d -exec chmod 0750 {} \; 2>/dev/null || true
         find "$BACKUP_DIR" -type f -exec chmod 0640 {} \; 2>/dev/null || true
     fi
 
-    if [ -d "$BACKUP_ROOT" ]; then
+    if [ "$BACKUP_UNIX_PERMISSIONS" -eq 1 ] && [ -d "$BACKUP_ROOT" ]; then
         chown root:peter "$BACKUP_ROOT" 2>/dev/null || true
         chmod 2770 "$BACKUP_ROOT" 2>/dev/null || true
     fi
 
-    [ -f "$LOGFILE" ] && chown peter:peter "$LOGFILE" 2>/dev/null || true
-    [ -f "$LOGFILE" ] && chmod 0644 "$LOGFILE" 2>/dev/null || true
-    [ -f "$STATUS_OK" ] && chown peter:peter "$STATUS_OK" 2>/dev/null || true
-    [ -f "$STATUS_OK" ] && chmod 0644 "$STATUS_OK" 2>/dev/null || true
-    [ -f "$STATUS_ABORT" ] && chown peter:peter "$STATUS_ABORT" 2>/dev/null || true
-    [ -f "$STATUS_ABORT" ] && chmod 0644 "$STATUS_ABORT" 2>/dev/null || true
+    [ -f "$LOGFILE" ] && backup_chown peter:peter "$LOGFILE" 2>/dev/null || true
+    [ -f "$LOGFILE" ] && backup_chmod 0644 "$LOGFILE" 2>/dev/null || true
+    [ -f "$STATUS_OK" ] && backup_chown peter:peter "$STATUS_OK" 2>/dev/null || true
+    [ -f "$STATUS_OK" ] && backup_chmod 0644 "$STATUS_OK" 2>/dev/null || true
+    [ -f "$STATUS_ABORT" ] && backup_chown peter:peter "$STATUS_ABORT" 2>/dev/null || true
+    [ -f "$STATUS_ABORT" ] && backup_chmod 0644 "$STATUS_ABORT" 2>/dev/null || true
 
     sync 2>/dev/null || true
     flock -u 9 2>/dev/null || true
@@ -76,8 +98,8 @@ cleanup() {
         log "Backup erfolgreich beendet"
     else
         echo "ABGEBROCHEN $(date '+%F %T') : Exit-Code $rc" > "$STATUS_ABORT" 2>/dev/null || true
-        chown peter:peter "$STATUS_ABORT" 2>/dev/null || true
-        chmod 0644 "$STATUS_ABORT" 2>/dev/null || true
+        backup_chown peter:peter "$STATUS_ABORT" 2>/dev/null || true
+        backup_chmod 0644 "$STATUS_ABORT" 2>/dev/null || true
         log "=== Backup mit Fehler beendet (Exit-Code $rc) ==="
     fi
 
@@ -93,7 +115,7 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-for cmd in mountpoint tar gzip dd sync df awk tee flock blockdev mysqldump dpkg apt-mark crontab systemctl find sort stat numfmt; do
+for cmd in findmnt mountpoint tar gzip dd sync df awk tee flock blockdev mysqldump dpkg apt-mark crontab systemctl find sort stat numfmt; do
     command -v "$cmd" >/dev/null 2>&1 || {
         echo "FEHLER: Befehl fehlt: $cmd"
         exit 1
@@ -110,6 +132,13 @@ mountpoint -q "$BACKUP_BASE" || {
     exit 1
 }
 
+BACKUP_FSTYPE="$(findmnt -rn -T "$BACKUP_BASE" -o FSTYPE)"
+case "$BACKUP_FSTYPE" in
+    exfat|vfat|msdos|ntfs|ntfs3|fuseblk)
+        BACKUP_UNIX_PERMISSIONS=0
+        ;;
+esac
+
 mkdir -p /var/lock
 exec 9>"$LOCKFILE"
 
@@ -122,14 +151,15 @@ touch "$BACKUP_BASE/.write_test"
 rm -f "$BACKUP_BASE/.write_test"
 
 touch "$LOGFILE"
-chown peter:peter "$LOGFILE"
-chmod 0644 "$LOGFILE"
+backup_chown peter:peter "$LOGFILE"
+backup_chmod 0644 "$LOGFILE"
 
 mkdir -p "$BACKUP_ROOT"
-chown root:peter "$BACKUP_ROOT"
-chmod 2770 "$BACKUP_ROOT"
+backup_chown root:peter "$BACKUP_ROOT"
+backup_chmod 2770 "$BACKUP_ROOT"
 
 log "=== Backup START ==="
+log "Zieldateisystem: $BACKUP_FSTYPE; Unix-Dateirechte setzen: $BACKUP_UNIX_PERMISSIONS"
 
 log "Backup-Rotation (maximal $MAX_BACKUPS Backups)"
 
@@ -152,8 +182,8 @@ else
 fi
 
 mkdir -p "$BACKUP_DIR"
-chown root:peter "$BACKUP_DIR"
-chmod 2750 "$BACKUP_DIR"
+backup_chown root:peter "$BACKUP_DIR"
+backup_chmod 2750 "$BACKUP_DIR"
 
 log "Backup-Verzeichnis: $BACKUP_DIR"
 
@@ -287,8 +317,8 @@ log " -> Image-Größe: $(numfmt --to=iec "$IMAGE_SIZE")"
 log " -> MySQL-Größe: $(numfmt --to=iec "$MYSQL_SIZE")"
 
 echo "OK $(date '+%F %T')" > "$STATUS_OK"
-chown peter:peter "$STATUS_OK"
-chmod 0644 "$STATUS_OK"
+backup_chown peter:peter "$STATUS_OK"
+backup_chmod 0644 "$STATUS_OK"
 
 ls -lh "$IMAGE" 2>&1 | tee -a "$LOGFILE"
 

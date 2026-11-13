@@ -8,7 +8,7 @@ require_once __DIR__.'/api_env.php';
 $configuredToken = cohRequireApiToken();
 const HEATING_PARAMETERS_FILE = '/home/peter/scripts/coh/execScripts/task_heizstab_params.json';
 const HEATING_LOG_FILE = '/home/peter/coh/logs/heizstabserver.log';
-const BACKUP_LOG_FILE = '/media/peter/USBBACKUP/backup.log';
+const BACKUP_LOG_FILE = '/var/log/coh-backup.log';
 const DISK_CHECK_SCRIPTS = [
     '/home/peter/scripts/coh/sensorcollect/Sensor/RaspberryExecScripts/check_disk_usage.sh',
     '/home/peter/scripts/coh/execScripts/check_disk_usage.sh',
@@ -57,6 +57,9 @@ if (is_readable(HEATING_LOG_FILE)) {
 
 $backuperrors = [];
 $backupprotocol = [];
+$backupLastSuccess = null;
+$backupLastResult = null;
+$backupLastResultAt = null;
 $backupReadable = is_readable(BACKUP_LOG_FILE);
 $backupExists = file_exists(BACKUP_LOG_FILE);
 
@@ -70,6 +73,20 @@ if ($backupReadable) {
         $errors['backup.protocol'] = 'Datei konnte nicht gelesen werden.';
     } else {
         $backupprotocol = array_slice($lines, -12);
+        foreach ($lines as $line) {
+            if (!preg_match('/^\[([^]]+)\]/', $line, $match)) continue;
+            if (str_contains($line, 'Backup erfolgreich beendet')) {
+                $backupLastSuccess = $match[1];
+                $backupLastResult = 'success';
+                $backupLastResultAt = $match[1];
+            } elseif (str_contains($line, 'Backup mit Fehler beendet')) {
+                $backupLastResult = 'error';
+                $backupLastResultAt = $match[1];
+            } elseif (str_contains($line, 'Backup START')) {
+                $backupLastResult = 'running';
+                $backupLastResultAt = $match[1];
+            }
+        }
 
         $errorLines = array_filter(
             $lines,
@@ -179,6 +196,9 @@ echo json_encode([
             'protocol' => $heizstabprotocol,
         ],
         'backup' => [
+            'lastSuccess' => $backupLastSuccess,
+            'lastResult' => $backupLastResult,
+            'lastResultAt' => $backupLastResultAt,
             'file' => BACKUP_LOG_FILE,
             'exists' => $backupExists,
             'readable' => $backupReadable,
