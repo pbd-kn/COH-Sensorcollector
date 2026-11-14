@@ -56,6 +56,33 @@ function getIpAdressRaspi(): array
             "type"     => $type
         ];
     }
+    // Eigene physische Netzwerkschnittstellen stehen nicht in der ARP-Tabelle.
+    $interfaces = json_decode((string) shell_exec('/usr/bin/ip -j -4 address show scope global'), true);
+    foreach (is_array($interfaces) ? $interfaces : [] as $interface)
+    {
+        $name = $interface['ifname'] ?? '';
+        if (!is_string($name) || !preg_match('/^[a-zA-Z0-9_.-]+$/D', $name)) continue;
+        $sysPath = '/sys/class/net/' . $name;
+        // Docker-Bridges, Loopback und andere virtuelle Interfaces auslassen.
+        if (!is_dir($sysPath . '/device') || ($interface['operstate'] ?? '') !== 'UP') continue;
+        $mac = strtolower(str_replace(':', '-', trim((string) @file_get_contents($sysPath . '/address'))));
+        if (!preg_match('/^[0-9a-f]{2}(?:-[0-9a-f]{2}){5}$/D', $mac)) continue;
+
+        foreach ($interface['addr_info'] ?? [] as $address)
+        {
+            $ip = $address['local'] ?? '';
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) continue;
+            $hostname = @gethostbyaddr($ip);
+            $devices[$mac] = [
+                "ip"       => $ip,
+                "mac"      => $mac,
+                "hostname" => $hostname && $hostname !== $ip ? $hostname : (gethostname() ?: null),
+                "type"     => "Raspberry"
+            ];
+            // Bestehendes Antwortformat: ein Eintrag pro MAC-Adresse.
+            break;
+        }
+    }
     // ---------------------------------------------------
     // Ausgabe
     // ---------------------------------------------------
