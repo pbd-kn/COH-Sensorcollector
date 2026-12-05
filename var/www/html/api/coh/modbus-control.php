@@ -53,12 +53,12 @@ try {
         || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
         throw new InvalidArgumentException('Nur lokale Geräteadressen sind erlaubt.');
     }
-    if (!in_array($action, ['preview', 'execute'], true)) {
+    if (!in_array($action, ['read', 'preview', 'execute'], true)) {
         throw new InvalidArgumentException('Unbekannte Aktion.');
     }
     $setting = (string) ($input['setting'] ?? '');
     $value = $input['value'] ?? null;
-    if (!is_int($value) || !isset($profile['controls'][$setting]['options'][$value])) {
+    if ($action !== 'read' && (!is_int($value) || !isset($profile['controls'][$setting]['options'][$value]))) {
         throw new InvalidArgumentException('Ungültige Einstellung oder ungültiger Auswahlwert.');
     }
     $lock = fopen(sys_get_temp_dir() . '/coh-modbus-control-' . hash('sha256', $ip) . '.lock', 'c');
@@ -67,7 +67,9 @@ try {
     }
     $client = new \PbdKn\cohSensorcollector\Modbus\ModbusTcpClient($ip);
     $control = new \PbdKn\cohSensorcollector\Modbus\ModbusControl($client, $profile);
-    if ($action === 'preview') {
+    if ($action === 'read') {
+        $result = $control->readSetting($setting);
+    } elseif ($action === 'preview') {
         $result = $control->read($setting);
     } else {
         if (($input['confirmed'] ?? false) !== true || !is_int($input['expected'] ?? null)) {
@@ -79,7 +81,11 @@ try {
     echo json_encode(['ok' => true, 'result' => $result], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } catch (Throwable $error) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => $error->getMessage()], JSON_UNESCAPED_UNICODE);
+    $message = $error->getMessage();
+    if (stripos($message, 'timed out') !== false || stripos($message, 'Timeout') !== false) {
+        $message .= ' Der Modbus-Zugang antwortet nicht rechtzeitig. Ein gleichzeitiger Zugriff durch Collector oder andere Clients ist möglich, aber nicht nachgewiesen. Es erfolgt keine automatische Wiederholung.';
+    }
+    echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_UNICODE);
 } finally {
     if ($client !== null) $client->close();
     if (is_resource($lock)) fclose($lock);

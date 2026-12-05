@@ -1,0 +1,12 @@
+# Install as /etc/logrotate.d/coh-backup (root:root, 0644).
+/home/peter/coh/logs/coh-backup.log {
+    monthly
+    rotate 3
+    missingok
+    notifempty
+    dateext
+    dateformat .%Y-%m-%d
+    nocompress
+    su peter peter
+    create 0644 peter peter
+}

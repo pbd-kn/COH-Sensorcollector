@@ -19,6 +19,19 @@ final class ModbusControl
         return $definition + ['value' => $current];
     }
 
+    /** Reine Leseabfrage; erweitert niemals die Schreib-Allowlist. */
+    public function readSetting(string $setting): array
+    {
+        if (isset($this->profile['controls'][$setting])) return $this->read($setting);
+        $definition = $this->profile['controlCatalog'][$setting] ?? [];
+        $register = $definition['register'] ?? '';
+        if (!preg_match('/^0x[0-9a-f]{4}$/iD', $register)) {
+            throw new \InvalidArgumentException('Einstellung ist nicht zum Lesen freigegeben.');
+        }
+        $value = $this->client->readHoldingRegisters((int) hexdec($register), 1)[0];
+        return ['value' => $value];
+    }
+
     public function execute(string $setting, int $value, int $expected): array
     {
         $definition = $this->read($setting);

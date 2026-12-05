@@ -8,7 +8,7 @@ require_once __DIR__.'/api_env.php';
 $configuredToken = cohRequireApiToken();
 const HEATING_PARAMETERS_FILE = '/home/peter/scripts/coh/execScripts/task_heizstab_params.json';
 const HEATING_LOG_FILE = '/home/peter/coh/logs/heizstabserver.log';
-const BACKUP_LOG_FILE = '/var/log/coh-backup.log';
+const BACKUP_LOG_FILE = '/home/peter/coh/logs/coh-backup.log';
 const DISK_CHECK_SCRIPTS = [
     '/home/peter/scripts/coh/sensorcollect/Sensor/RaspberryExecScripts/check_disk_usage.sh',
     '/home/peter/scripts/coh/execScripts/check_disk_usage.sh',
@@ -72,13 +72,27 @@ if ($backupReadable) {
     if ($lines === false) {
         $errors['backup.protocol'] = 'Datei konnte nicht gelesen werden.';
     } else {
+        $archivedLines = [];
+        $archives = glob(BACKUP_LOG_FILE.'.[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]') ?: [];
+        foreach ($archives as $archive) {
+            $archiveLines = @file($archive, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if ($archiveLines !== false) {
+                array_push($archivedLines, ...$archiveLines);
+            }
+        }
+        $lines = array_merge($archivedLines, $lines);
         $backupprotocol = array_slice($lines, -12);
+        $errorLines = [];
         foreach ($lines as $line) {
+            if (stripos($line, 'Fehler') !== false) {
+                $errorLines[] = $line;
+            }
             if (!preg_match('/^\[([^]]+)\]/', $line, $match)) continue;
             if (str_contains($line, 'Backup erfolgreich beendet')) {
                 $backupLastSuccess = $match[1];
                 $backupLastResult = 'success';
                 $backupLastResultAt = $match[1];
+                $errorLines = [];
             } elseif (str_contains($line, 'Backup mit Fehler beendet')) {
                 $backupLastResult = 'error';
                 $backupLastResultAt = $match[1];
@@ -88,12 +102,7 @@ if ($backupReadable) {
             }
         }
 
-        $errorLines = array_filter(
-            $lines,
-            static fn (string $line): bool => stripos($line, 'Fehler') !== false
-        );
-
-        $backuperrors = array_slice( array_values($errorLines), -9);
+        $backuperrors = array_slice($errorLines, -9);
     }
 } else {
     $errors['backup.protocol'] ='Nicht lesbar: ' . BACKUP_LOG_FILE;

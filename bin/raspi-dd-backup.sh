@@ -16,8 +16,8 @@ DB_PASS="sql666sql"
 
 IMAGE="$BACKUP_DIR/${DATE}_raspi.img.gz"
 MYSQL_DUMP="$BACKUP_DIR/${DATE}_mysql.sql.gz"
-LOGFILE="$BACKUP_BASE/backup.log"
-LOCAL_LOGFILE="/var/log/coh-backup.log"
+LOG_DIR="/home/peter/coh/logs"
+LOGFILE="$LOG_DIR/coh-backup.log"
 LOCKFILE="/var/lock/raspi-dd-backup.lock"
 STATUS_OK="$BACKUP_BASE/ok_${DATE}.txt"
 STATUS_ABORT="$BACKUP_BASE/abgebrochen_${DATE}.txt"
@@ -44,13 +44,20 @@ SERVICES_RESTORED=0
 
 log() {
     local message="[$(date '+%F %T')] $*"
-    # Always retain the result on the Raspberry, even when the USB target is gone.
-    printf '%s\n' "$message" | tee -a "$LOCAL_LOGFILE"
-    chmod 0644 "$LOCAL_LOGFILE"
-    if mountpoint -q "$BACKUP_BASE"; then
-        printf '%s\n' "$message" >> "$LOGFILE" || true
-    fi
+    printf '%s\n' "$message" | append_log
 }
+
+append_log() (
+    umask 022
+    runuser -u peter -- tee -a "$LOGFILE"
+)
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "FEHLER: Script muss mit sudo gestartet werden."
+    exit 1
+fi
+
+runuser -u peter -- bash -c 'umask 022 && mkdir -p "$1" && touch "$2" && chmod 0644 "$2"' _ "$LOG_DIR" "$LOGFILE"
 
 start_services() {
     log "[SERVICE] Starte wichtige Services"
@@ -83,8 +90,6 @@ cleanup() {
         chmod 2770 "$BACKUP_ROOT" 2>/dev/null || true
     fi
 
-    [ -f "$LOGFILE" ] && backup_chown peter:peter "$LOGFILE" 2>/dev/null || true
-    [ -f "$LOGFILE" ] && backup_chmod 0644 "$LOGFILE" 2>/dev/null || true
     [ -f "$STATUS_OK" ] && backup_chown peter:peter "$STATUS_OK" 2>/dev/null || true
     [ -f "$STATUS_OK" ] && backup_chmod 0644 "$STATUS_OK" 2>/dev/null || true
     [ -f "$STATUS_ABORT" ] && backup_chown peter:peter "$STATUS_ABORT" 2>/dev/null || true
@@ -106,29 +111,20 @@ cleanup() {
     exit "$rc"
 }
 
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-
-if [ "$(id -u)" -ne 0 ]; then
-    echo "FEHLER: Script muss mit sudo gestartet werden."
-    exit 1
-fi
-
 for cmd in findmnt mountpoint tar gzip dd sync df awk tee flock blockdev mysqldump dpkg apt-mark crontab systemctl find sort stat numfmt; do
     command -v "$cmd" >/dev/null 2>&1 || {
-        echo "FEHLER: Befehl fehlt: $cmd"
+        log "FEHLER: Befehl fehlt: $cmd"
         exit 1
     }
 done
 
 [ -b "$SOURCE_DEVICE" ] || {
-    echo "FEHLER: Quellgerät fehlt: $SOURCE_DEVICE"
+    log "FEHLER: Quellgerät fehlt: $SOURCE_DEVICE"
     exit 1
 }
 
 mountpoint -q "$BACKUP_BASE" || {
-    echo "FEHLER: USB-Stick nicht gemountet: $BACKUP_BASE"
+    log "FEHLER: USB-Stick nicht gemountet: $BACKUP_BASE"
     exit 1
 }
 
@@ -143,16 +139,16 @@ mkdir -p /var/lock
 exec 9>"$LOCKFILE"
 
 if ! flock -n 9; then
-    echo "FEHLER: Es läuft bereits ein Backup."
+    log "FEHLER: Es läuft bereits ein Backup."
     exit 1
 fi
 
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 touch "$BACKUP_BASE/.write_test"
 rm -f "$BACKUP_BASE/.write_test"
-
-touch "$LOGFILE"
-backup_chown peter:peter "$LOGFILE"
-backup_chmod 0644 "$LOGFILE"
 
 mkdir -p "$BACKUP_ROOT"
 backup_chown root:peter "$BACKUP_ROOT"
@@ -320,7 +316,7 @@ echo "OK $(date '+%F %T')" > "$STATUS_OK"
 backup_chown peter:peter "$STATUS_OK"
 backup_chmod 0644 "$STATUS_OK"
 
-ls -lh "$IMAGE" 2>&1 | tee -a "$LOGFILE"
+ls -lh "$IMAGE" 2>&1 | append_log
 
 log "=== Backup FERTIG ==="
 

@@ -69,6 +69,9 @@ foreach (['saj-h2', 'ampere-storagepro'] as $name) {
     }
     $fixture = new ControlFixture();
     $control = new ModbusControl($fixture, $profile);
+    $fixture->values[0x3644] = 20;
+    verify($control->readSetting('planned.onGridSoc')['value'] === 20 && $fixture->writes === [], 'Lesen ohne Schreibfreigabe schreibt nichts');
+    expectFailure(fn () => $control->readSetting('unknown'), 'nicht zum Lesen');
     expectFailure(fn () => $control->execute('control.appMode', 1, 0), 'nicht erlaubt');
     expectFailure(fn () => $control->execute('planned.onGridSoc', 20, 0), 'nicht zum Schreiben');
     expectFailure(fn () => $control->execute('planned.charge1.start', 360, 0), 'nicht zum Schreiben');
