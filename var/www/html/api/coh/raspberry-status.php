@@ -43,16 +43,16 @@ if (is_readable(HEATING_PARAMETERS_FILE)) {
         $errors['heating.intervals'] = $error->getMessage();
     }
 } else {
-    $errors['heating.intervals'] = 'Parameterdatei ist nicht lesbar.';
+    $errors['heating.intervals'] = 'Parameterdatei „' . HEATING_PARAMETERS_FILE . '“ ist nicht lesbar.';
 }
 
 $heizstabprotocol = '';
 if (is_readable(HEATING_LOG_FILE)) {
     $lines = file(HEATING_LOG_FILE, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
     $lines = array_values(array_filter($lines, static fn (string $line): bool => stripos($line, 'Info') !== false || stripos($line, 'Error') !== false ));
-    $heizstabprotocol = implode("\n", array_slice($lines, -20));
+    $heizstabprotocol = implode("\n", array_slice($lines, -30));
 } else {
-    $errors['heating.protocol'] = 'Protokolldatei ist nicht lesbar.';
+    $errors['heating.protocol'] = 'Protokolldatei „' . HEATING_LOG_FILE . '“ ist nicht lesbar.';
 }
 
 $backuperrors = [];
@@ -70,7 +70,7 @@ if ($backupReadable) {
     );
 
     if ($lines === false) {
-        $errors['backup.protocol'] = 'Datei konnte nicht gelesen werden.';
+        $errors['backup.protocol'] = 'Backup Protokoll „' . BACKUP_LOG_FILE . '“ konnte nicht gelesen werden. Keine Zeilen';
     } else {
         $archivedLines = [];
         $archives = glob(BACKUP_LOG_FILE.'.[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]') ?: [];
@@ -81,7 +81,7 @@ if ($backupReadable) {
             }
         }
         $lines = array_merge($archivedLines, $lines);
-        $backupprotocol = array_slice($lines, -12);
+        $backupprotocol = array_slice($lines, -30);
         $errorLines = [];
         foreach ($lines as $line) {
             if (stripos($line, 'Fehler') !== false) {
@@ -105,7 +105,7 @@ if ($backupReadable) {
         $backuperrors = array_slice($errorLines, -9);
     }
 } else {
-    $errors['backup.protocol'] ='Nicht lesbar: ' . BACKUP_LOG_FILE;
+    $errors['backup.protocol'] = 'Backup Protokoll „' . BACKUP_LOG_FILE . '“ konnte nicht gelesen werden.';
 }
 
 $total = @disk_total_space('/');

@@ -185,7 +185,7 @@ function getLocalRegulationValues()
             throw new RuntimeException('Regelungswerte fehlen: batterySoc=' . formatLogValue($batterySoc) . ', temperature=' . formatLogValue($temperature) . ', targetTemperature=' . formatLogValue($targetTemperature));
         }
         return ['batterySoc'=>(float)$batterySoc, 'temperature'=>(float)$temperature, 'targetTemperature'=>(float)$targetTemperature, 'temperatureTimestamp'=>date(DATE_ATOM)];
-    } catch (Throwable $e) { $logger->Error("Lokale Regelungswerte konnten nicht gelesen werden: bei $val " . $e->getMessage()); return false; }
+    } catch (Throwable $e) { $logger->Info("Lokale Regelungswerte konnten nicht gelesen werden: bei $val " . $e->getMessage()); return false; }
 }
 
 function formatLogValue($value): string
@@ -882,7 +882,7 @@ while (true) { //endlos Schleife wird mit break abgebrochen
   $regulationValid = is_array($regulationValues);
   $socValid = $regulationValid;
   if (!$regulationValid) {
-    $logger->Error("Lokale Regelungswerte konnten nicht gelesen werden. Dieser Durchlauf wird ohne Schaltaktion beendet.");
+    $logger->Info("Lokale Regelungswerte konnten nicht gelesen werden. Dieser Durchlauf wird ohne Schaltaktion beendet.");
     $stateBatterie = 'unbekannt';
     $stateBatterieLog = 'unbekannt';
     $currentWaterTemp = null;
