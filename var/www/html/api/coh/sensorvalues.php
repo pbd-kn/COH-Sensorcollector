@@ -238,6 +238,29 @@ while ($r = $res->fetch_assoc()) {
     // int cast f�r speed + sauber
     $r['tstamp'] = (int)$r['tstamp'];
 
+    // Aktuelle Einstellungen direkt nach einem Push anzeigen, auch in der Collector-Ruhezeit.
+    if ($latest && $r['sensorID'] === 'Raspberry_All') {
+        $snapshot = json_decode((string) $r['sensorValue']);
+        if (is_object($snapshot) && is_object($snapshot->system ?? null)) {
+            $config = [];
+            $settings = $db->query("SELECT cfgID, cfgValue FROM tl_coh_cfgcollect
+                WHERE cfgID IN ('pollTime','pollTimeHeizung','debug','zieltempheizungsteuerung') ORDER BY id");
+            if ($settings) {
+                while ($setting = $settings->fetch_assoc()) {
+                    $config[$setting['cfgID']] = $setting['cfgValue'];
+                }
+                $settings->free();
+            }
+            // Nur den Laufzeitbericht neben den vier freigegebenen Einstellungen erhalten.
+            $report = $snapshot->system->collectorConfig->pollReport ?? null;
+            if (is_object($report) && is_array($report->devices ?? null)) {
+                $config['pollReport'] = $report;
+            }
+            $snapshot->system->collectorConfig = $config;
+            $r['sensorValue'] = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+    }
+
     if ($r['tstamp'] > $maxT) {
         $maxT = $r['tstamp'];
     }

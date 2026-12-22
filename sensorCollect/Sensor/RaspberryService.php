@@ -150,6 +150,19 @@ class RaspberryService implements SensorFetcherInterface
             return null;
         }
 
+        // Nur die vier öffentlichen Einstellungen in Raspberry_All übernehmen.
+        $config = [];
+        try {
+            $rows = $this->db->query("SELECT cfgID, cfgValue FROM tl_coh_cfgcollect
+                WHERE cfgID IN ('pollTime','pollTimeHeizung','debug','zieltempheizungsteuerung') ORDER BY id");
+            while ($row = $rows->fetch_assoc()) {
+                $config[$row['cfgID']] = $row['cfgValue'];
+            }
+            $rows->free();
+        } catch (\Throwable $e) {
+            $this->logger->Error('Raspberry: Konfiguration konnte nicht gelesen werden.');
+        }
+        $payload['values']['system']['collectorConfig'] = $config;
         return $payload;
     }
 

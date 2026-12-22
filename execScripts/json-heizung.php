@@ -169,7 +169,7 @@ function readModbusData($socket, int $length): string
     }
     return $data;
 }
-function getLocalRegulationValues()
+function getLocalRegulationValues(?int &$repeat = null)
 {
     global $iqBoxModbus, $logger;
     if (empty($iqBoxModbus['enabled'])) { $logger->Error('IQ-Box-Modbuszugriff ist deaktiviert'); return false; }
@@ -180,7 +180,7 @@ function getLocalRegulationValues()
         $val='temperature';      //Für errormessage
         $temperature = normalizeTemperatureValue(getHeizstabdata('temp1'));
         $val='targetTemperature';      //Für errormessage
-        $targetTemperature = getConfiguredTargetWaterTemp();
+        $targetTemperature = getConfiguredTargetWaterTemp($repeat);
         if (!is_numeric($batterySoc) || !is_numeric($temperature) || !is_numeric($targetTemperature)) {
             throw new RuntimeException('Regelungswerte fehlen: batterySoc=' . formatLogValue($batterySoc) . ', temperature=' . formatLogValue($temperature) . ', targetTemperature=' . formatLogValue($targetTemperature));
         }
@@ -572,7 +572,7 @@ function normalizeTemperatureValue($value): ?float
 }
 
 /** Remoteconfig wie pollTime; fehlenden Wert einmalig vom Heizstab uebernehmen. */
-function getConfiguredTargetWaterTemp(): ?float
+function getConfiguredTargetWaterTemp(?int &$repeat = null): ?float
 {
     global $logger;
     $fallback = getTargetWaterTemp();
@@ -586,6 +586,26 @@ function getConfiguredTargetWaterTemp(): ?float
         }
         $db = new mysqli($connection[1], $connection[2], $connection[3], $connection[4]);
         try {
+            if ($repeat !== null) {
+                try {
+                    $result = $db->query("SELECT cfgValue FROM tl_coh_cfgcollect WHERE cfgID='pollTimeHeizung' ORDER BY id DESC LIMIT 1");
+                    $poll = $result->fetch_assoc();
+                    $result->free();
+                    if ($poll === null) {
+                        $db->query("INSERT INTO tl_coh_cfgcollect (tstamp, cfgID, beschreibung, cfgValue)
+                            SELECT UNIX_TIMESTAMP(), 'pollTimeHeizung', 'Abfrageintervall JSON-Heizung (Minuten)', $repeat
+                            WHERE NOT EXISTS (SELECT 1 FROM tl_coh_cfgcollect WHERE cfgID='pollTimeHeizung')");
+                    } else {
+                        $minutes = heatingPollMinutes($poll['cfgValue']);
+                        if ($minutes === null) {
+                            throw new RuntimeException('Ungueltiges Heizungsintervall');
+                        }
+                        $repeat = $minutes;
+                    }
+                } catch (Throwable $e) {
+                    $logger->Error("pollTimeHeizung fehlt oder ist ungueltig. Verwende $repeat Minuten.");
+                }
+            }
             $result = $db->query("SELECT cfgValue FROM tl_coh_cfgcollect WHERE cfgID='zieltempheizungsteuerung' ORDER BY id DESC LIMIT 1");
             if ($result === false) { throw new RuntimeException('Zieltemperatur konnte nicht gelesen werden.'); }
             $row = $result->fetch_assoc();
@@ -706,6 +726,14 @@ function decideHeizstabAction( bool $isWithinInterval, bool $boostAktiv, ?float 
         return [ 'action' => 1, 'reason' => "Temperatur zu niedrig, Akku zwischen 20% und $hystereseSoll%, Hysterese startet", ];
     }
     return [ 'action' => null, 'reason' => "Hysterese aktiv, warte auf Akku über $hystereseSoll% ($stateBatterie%)",  ];
+}
+
+function heatingPollMinutes(mixed $value): ?int
+{
+    if (!is_int($value) && !is_string($value)) {
+        return null;
+    }
+    return filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1440]]) ?: null;
 }
 
 function getSleepUntilNextInterval(array $heizIntervalle, int $repeat): array
@@ -834,10 +862,7 @@ while (true) { //endlos Schleife wird mit break abgebrochen
         configureHeizstabApi($params);
         configureHeizstabControl($params);
 
-        if (isset($params['repeat'])) {
-            //writeLog("repeat  alle " . $params['repeat'] . "Min");
-            $repeat=$params['repeat'];
-        }                
+        $repeat = heatingPollMinutes($params['repeat'] ?? null) ?? 10;
         if (isset($params['Heizintervalle'])) {   //  in die Datenbank zu schreibenden werte
             $heizIntervalle = $params['Heizintervalle'];
             //writeLog("heizIntervale gelesen: ");
@@ -878,7 +903,7 @@ while (true) { //endlos Schleife wird mit break abgebrochen
   $temp1=getHeizstabdata('temp1')/10;
   $temp2=getHeizstabdata('temp2')/10;
 
-  $regulationValues = getLocalRegulationValues();
+  $regulationValues = getLocalRegulationValues($repeat);
   $regulationValid = is_array($regulationValues);
   $socValid = $regulationValid;
   if (!$regulationValid) {
@@ -937,7 +962,10 @@ while (true) { //endlos Schleife wird mit break abgebrochen
     $logger->debugMe("heizstab unverändert: ".$decision['reason']." SOC=$stateBatterie hysterese=$hysterese temp=".($currentWaterTemp ?? '??')." ziel=$getMinTemp");
   }
 
-  if ($pruefeHeizen>0 ) { $sleepTime=$repeat*60;  
+  if ($pruefeHeizen>0 ) {
+    // Die letzte Heizminute zählt noch zum Intervall. Danach sofort erneut prüfen.
+    $intervalEnd = (new DateTime($interval['aus']))->modify('+1 minute');
+    $sleepTime = min($repeat * 60, max(1, $intervalEnd->getTimestamp() - time()));
   } else { // Ende Untersuchung Heizen
     $logger->debugMe("currentTime $currentTime Außerhalb Intervall ");
     if ($boostAktiv && $heizstabDurchRegelungAktiv) {

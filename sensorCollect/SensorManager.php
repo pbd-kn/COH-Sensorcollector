@@ -6,9 +6,12 @@ use PbdKn\cohSensorcollector\Logger;
 
 class SensorManager
 {
-    //public function __construct(array $fetchers)
+    private PollReport $report;
+
     public function __construct( private mysql_dialog $db, private Logger $logger, private array $fetchers) {
+        $this->report = new PollReport();
     }
+
     public function fetchAll(): array
     {
         return $this->fetchSensors([], true);
@@ -20,58 +23,149 @@ class SensorManager
      */
     public function fetchSensors(array $selection = [], bool $updateHistoryCounters = false): array
     {
-        // lese alle sensoren incl. geraet
-        $sql = "SELECT sensor.*, geraet.* ";
-        $sql .= "FROM tl_coh_sensors AS sensor ";
-        $sql .= "LEFT JOIN tl_coh_geraete AS geraet ";
-        $sql .= "ON sensor.sensorSource = geraet.geraeteID";
-        $sql .= " ORDER BY geraet.geraeteID";
-        $res=$this->db->query($sql);
+        return $this->dispatch($this->readSensors($selection));
+    }
+
+    public function fetchDue(PollScheduler $scheduler, int $globalMinutes): array
+    {
+        $sensors = $this->readSensors([], true);
+        $scheduler->refresh($sensors, $globalMinutes, $this->logger);
+        $now = new \DateTimeImmutable();
+        $due = array_filter($sensors, static fn (array $row): bool =>
+            $scheduler->isDue($row['geraeteID'], $now)
+        );
+
+        $this->report->begin($sensors);
+        if (!$due) {
+            return [];
+        }
+
+        return $this->dispatch($due, $scheduler);
+    }
+
+    private function readSensors(array $selection, bool $scheduled = false): array
+    {
+        $sql = "SELECT sensor.*, geraet.* FROM tl_coh_sensors AS sensor
+                LEFT JOIN tl_coh_geraete AS geraet ON sensor.sensorSource = geraet.geraeteID";
+        if ($scheduled) {
+            $sql .= " WHERE geraet.geraeteID IS NOT NULL";
+        }
+        $res = $this->db->query($sql . " ORDER BY geraet.geraeteID");
+        if (!$res) {
+            throw new \RuntimeException('Sensor- und Geräteliste konnte nicht geladen werden.');
+        }
         $sensors = [];
         while ($row = $res->fetch_assoc()) {
-            if (!$this->isSelected($row, $selection)) {
+            if ($scheduled && (string) ($row['sensorActive'] ?? '1') !== '1') {
                 continue;
             }
-            $sensors[] = $row;
-        }        
-    
-        $allData = [];
-        $manualSelection = $selection !== [];
-        $this->logger->debugMe( "anz fetchers ".count($this->fetchers));
-        foreach ($this->fetchers as $fetcher) {
-            $supported = [];
+            if ($this->isSelected($row, $selection)) {
+                $sensors[] = $row;
+            }
+        }
+        $res->free();
+        return $sensors;
+    }
 
-            foreach ($sensors as $sensor) {               // speichere die sensorenpro fetcher
+    private function dispatch(array $sensors, ?PollScheduler $scheduler = null): array
+    {
+        $allData = [];
+        $started = $elapsed = $failed = [];
+        foreach ($this->fetchers as $fetcher) {
+            // Ein vorheriger Service kann bis in die Ruhezeit hinein laufen.
+            $now = new \DateTimeImmutable();
+            $supported = [];
+            foreach ($sensors as $sensor) {
+                if ($scheduler && !$scheduler->isDue($sensor['geraeteID'], $now)) {
+                    continue;
+                }
                 if ($fetcher->supports($sensor)) {
-                    if ($manualSelection) {
-                        $supported[] = $sensor;
+                    $supported[] = $sensor;
+                    if ($scheduler) {
+                        $started[$sensor['geraeteID']] ??= $now;
+                    }
+                }
+            }
+            if (!$supported) {
+                continue;
+            }
+
+            $before = hrtime(true);
+            try {
+                $data = $fetcher->fetchArr($supported);
+                if (is_array($data)) {
+                    $allData = array_merge($allData, $this->applyOutputModes($data, $supported));
+                }
+            } catch (\Throwable $e) {
+                if (!$scheduler) {
+                    throw $e;
+                }
+                foreach ($supported as $sensor) {
+                    $failed[$sensor['geraeteID']] = true;
+                }
+                $this->logger->Error('Abfrage fehlgeschlagen: ' . get_class($fetcher) . ' (' . get_class($e) . ')');
+            }
+            $ms = (int) round((hrtime(true) - $before) / 1e6);
+            foreach (array_unique(array_column($supported, 'geraeteID')) as $id) {
+                $elapsed[$id] = ($elapsed[$id] ?? 0) + $ms;
+            }
+        }
+
+        if ($scheduler) {
+            $received = [];
+            foreach ($allData as $key => $result) {
+                $value = $result['sensorValue'] ?? null;
+                if ($value !== null && $value !== false && (!is_string($value) || trim($value) !== '')) {
+                    $received[$result['sensorID'] ?? $key] = true;
+                }
+            }
+            $groups = $systemSnapshots = [];
+            foreach ($sensors as $sensor) {
+                $groups[$sensor['geraeteID']][$sensor['sensorID']] = true;
+                if (strcasecmp(trim($sensor['sensorLokalId'] ?? ''), 'raspberry.all') === 0) {
+                    $systemSnapshots[$sensor['sensorID']] = true;
+                }
+            }
+            $now = new \DateTimeImmutable();
+            foreach ($groups as $id => $ids) {
+                $count = count(array_intersect_key($ids, $received));
+                $status = isset($failed[$id]) ? 'Fehler' : ($count === count($ids) ? 'OK' : 'Unvollständig');
+                if (!isset($started[$id])) {
+                    if (!$scheduler->isDue((string) $id, $now)) {
                         continue;
                     }
-                    // Jeder aktive Sensor wird bei jedem Poll-Lauf gelesen. Die
-                    // History-Einstellung steuert ausschliesslich das Speichern
-                    // in collect.php, nicht mehr die Aktualitaet der Messung.
-                    $supported[] = $sensor;
-                    
+                    $this->logger->Error("Kein Sensorservice für $id gefunden.");
+                    $started[$id] = $now;
+                    $status = 'Kein Service';
                 }
-            }            
-            if (!empty($supported)) {
-                $this->logger->debugMe( "Fetcher " . get_class($fetcher) . " verarbeitet " . count($supported) . " Sensoren");
-                $data = $fetcher->fetchArr($supported); // <- Jetzt wird ein Array übergeben
-                if (is_array($data)) {
-                    $data = $this->applyOutputModes($data, $supported);
-                    $allData = array_merge($allData, $data);
-                }
-            } else {
-                $this->logger->debugMe( "Keine Sensoren für ". get_class($fetcher));
+                $scheduler->markStarted((string) $id, $started[$id]);
+                $this->report->record((string) $id, $started[$id]->getTimestamp(),
+                    $elapsed[$id] ?? 0, $count, count($ids), $status);
             }
+
+            $snapshot = $this->report->snapshot($scheduler->deviceSettings(), $now);
+            foreach ($snapshot['devices'] as $row) {
+                if (isset($started[$row['id']])) {
+                    $this->report->addLine($row);
+                }
+            }
+            foreach ($allData as &$result) {
+                if (isset($systemSnapshots[$result['sensorID'] ?? ''])
+                    && is_array($result['sensorValue']['system'] ?? null)) {
+                    $result['sensorValue']['system']['collectorConfig']['pollReport'] = $snapshot;
+                }
+            }
+            unset($result);
         }
         return $allData;
     }
 
-    /**
-     * Wertet outputMode einheitlich für die Ergebnisse aller Fetcher aus.
-     * Das Konfigurationsfeld bleibt ausschließlich in tl_coh_sensors.
-     */
+    public function pollLines(): array
+    {
+        return $this->report->lines();
+    }
+
+    /** Wertet outputMode einheitlich für die Ergebnisse aller Fetcher aus. */
     private function applyOutputModes(array $data, array $sensors): array
     {
         $configById = [];
