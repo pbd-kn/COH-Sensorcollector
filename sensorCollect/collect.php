@@ -27,7 +27,7 @@ if (!$db->connect('localhost', 'peter', 'sql666sql', 'co5_solar')) {
 // Read-only maintenance preview: no sensor fetching or regular writes.
 if (PHP_SAPI === 'cli' && in_array('--cleanup-dry-run', $argv ?? [], true)) {
     try {
-        $result = (new SensorHistoryCleanup())->run($db->getConnection(), true);
+        $result = (new HistoryRetention())->run($db->getConnection());
         echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES).PHP_EOL;
         exit(($result['status'] ?? '') === 'dry_run' ? 0 : 1);
     } catch (\Throwable $e) {
@@ -35,7 +35,6 @@ if (PHP_SAPI === 'cli' && in_array('--cleanup-dry-run', $argv ?? [], true)) {
         exit(1);
     }
 }
-$historyCleanup = new SensorHistoryCleanup();
 
 // ---------------------------------------------------------
 // Registry & Fetcher laden
@@ -115,16 +114,6 @@ while (true) {
     }
 
     SensorValueStore::saveSensors($db, $logger, $arrResults);
-    // First active run of each month, including catch-up after downtime.
-    try {
-        $cleanupResult = $historyCleanup->run($db->getConnection());
-        if ($cleanupResult['status'] === 'completed') {
-            $logger->Info('History cleanup: '.json_encode($cleanupResult, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-        }
-    } catch (\Throwable $e) {
-        // No completion marker on failure: the next iteration retries safely.
-        $logger->Error($e->getMessage());
-    }
     $sleepSeconds = $scheduler->sleepSeconds(new \DateTimeImmutable());
     sleep($sleepSeconds);
 }

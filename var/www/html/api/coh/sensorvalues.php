@@ -145,13 +145,23 @@ if ($hasRange && $maxPoints > 0) {
 // QUERY (OPTIMIERT!)
 // ------------------------------------
 // WICHTIG: nur ben�tigte Felder laden!
+$statsJoin = '';
+$statsFields = '';
+$sumExpr = 'CAST(v.sensorValue AS DECIMAL(20,6))';
+$countExpr = '1';
+if (!$latest && $hasRange && $db->query("SHOW TABLES LIKE 'tl_coh_history_stats'")->num_rows) {
+    $statsJoin = 'LEFT JOIN tl_coh_history_stats hs ON hs.value_id=v.id';
+    $statsFields = ', hs.sample_count, hs.sample_sum, hs.sample_min, hs.sample_max, hs.first_stamp, hs.sample_first';
+    $sumExpr = "COALESCE(hs.sample_sum, $sumExpr)";
+    $countExpr = 'COALESCE(hs.sample_count, 1)';
+}
 $select = "SELECT v.tstamp, s.sensorID, s.sensorTitle, s.sensorLokalId,
                   s.outputMode, v.sensorValue, e.text AS sensorEinheit,
-                  t.text AS sensorValueType, s.sensorSource
+                  t.text AS sensorValueType, s.sensorSource$statsFields
              FROM tl_coh_sensorvalue v
              JOIN tl_coh_sensors s ON s.id = v.sensor
              JOIN tl_coh_sensoreinheiten e ON e.id = v.einheit
-             JOIN tl_coh_sensortypen t ON t.id = v.sensorType";
+             JOIN tl_coh_sensortypen t ON t.id = v.sensorType $statsJoin";
 $counterRows = [];
 if ($chartUnit !== '') {
     try {
@@ -179,16 +189,13 @@ if ($latest) {
     $bucketSeconds = max(1, (int) ceil(($to - $from) / $maxPoints));
     $sql = "SELECT MIN(v.tstamp) AS tstamp, s.sensorID, s.sensorTitle, s.sensorLokalId,
                    s.outputMode,
-                   ROUND(AVG(CASE
-                       WHEN v.sensorValue REGEXP '^-?[0-9]+([.][0-9]+)?$'
-                       THEN CAST(v.sensorValue AS DECIMAL(20,6))
-                       ELSE NULL
-                   END), 6) AS sensorValue,
+                   ROUND(SUM(CASE WHEN v.sensorValue REGEXP '^-?[0-9]+([.][0-9]+)?$' THEN $sumExpr END)
+                       / NULLIF(SUM(CASE WHEN v.sensorValue REGEXP '^-?[0-9]+([.][0-9]+)?$' THEN $countExpr END),0),6) AS sensorValue,
                    e.text AS sensorEinheit, t.text AS sensorValueType, s.sensorSource
               FROM tl_coh_sensorvalue v
               JOIN tl_coh_sensors s ON s.id = v.sensor
               JOIN tl_coh_sensoreinheiten e ON e.id = v.einheit
-              JOIN tl_coh_sensortypen t ON t.id = v.sensorType
+              JOIN tl_coh_sensortypen t ON t.id = v.sensorType $statsJoin
              WHERE v.tstamp >= ? AND v.tstamp < ?" . ($sensorFilter !== '' ? " AND $sensorFilter" : '') . "
              GROUP BY v.sensor, FLOOR((v.tstamp - ?) / ?),
                       s.sensorID, s.sensorTitle, s.sensorLokalId, s.outputMode,
@@ -239,12 +246,15 @@ while ($r = $res->fetch_assoc()) {
     $r['tstamp'] = (int)$r['tstamp'];
 
     // Aktuelle Einstellungen direkt nach einem Push anzeigen, auch in der Collector-Ruhezeit.
+    if (array_key_exists('sample_count', $r) && $r['sample_count'] === null) {
+        unset($r['sample_count'], $r['sample_sum'], $r['sample_min'], $r['sample_max'], $r['first_stamp'], $r['sample_first']);
+    }
     if ($latest && $r['sensorID'] === 'Raspberry_All') {
         $snapshot = json_decode((string) $r['sensorValue']);
         if (is_object($snapshot) && is_object($snapshot->system ?? null)) {
             $config = [];
             $settings = $db->query("SELECT cfgID, cfgValue FROM tl_coh_cfgcollect
-                WHERE cfgID IN ('pollTime','pollTimeHeizung','debug','zieltempheizungsteuerung') ORDER BY id");
+                WHERE cfgID IN ('pollTime','pollTimeHeizung','debug','zieltempheizungsteuerung','historyEnabled') ORDER BY id");
             if ($settings) {
                 while ($setting = $settings->fetch_assoc()) {
                     $config[$setting['cfgID']] = $setting['cfgValue'];
@@ -255,6 +265,28 @@ while ($r = $res->fetch_assoc()) {
             $report = $snapshot->system->collectorConfig->pollReport ?? null;
             if (is_object($report) && is_array($report->devices ?? null)) {
                 $config['pollReport'] = $report;
+            }
+            // Only completed runs. Never expose paths, credentials or raw log lines.
+            try {
+                $runs = $db->query("SELECT month,cutoff,deleted,completed_at,report_json
+                    FROM tl_coh_history_cleanup ORDER BY month DESC LIMIT 1");
+                if ($runs) {
+                    $run = $runs->fetch_assoc();
+                    $runs->free();
+                    $config['historyCleanup'] = null;
+                    if ($run) {
+                        $details = json_decode((string) $run['report_json'], true);
+                        $config['historyCleanup'] = [
+                            'completed' => (int) $run['completed_at'],
+                            'cutoff' => (int) $run['cutoff'],
+                            'deleted' => (int) $run['deleted'],
+                            'groups' => isset($details['groups']) ? (int) $details['groups'] : null,
+                            'sensors' => $details['sensors'] ?? [],
+                        ];
+                    }
+                }
+            } catch (mysqli_sql_exception $e) {
+                // Older installations can still serve sensor readings.
             }
             $snapshot->system->collectorConfig = $config;
             $r['sensorValue'] = json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
