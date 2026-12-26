@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TaskAccess.php';
+require_once dirname(__DIR__) . '/TaskAccess.php';
 
 $mode = strtolower(trim((string)($argv[1] ?? 'all')));
-$paramsFile = (string)($argv[2] ?? (__DIR__ . '/task_heizstab_params.json'));
+$paramsFile = (string)($argv[2] ?? (dirname(__DIR__) . '/task_heizstab_params.json'));
 
 try {
     $parameters = TaskAccess::loadParameters($paramsFile);
 
     if (in_array($mode, ['all', 'ampere', 'iq'], true)) {
-        $client = TaskAccess::ampereIq($parameters, __DIR__);
+        $client = TaskAccess::ampereIq($parameters, dirname(__DIR__));
         $values = $client->get('/api/v1/installation/{installationId}/now/all/power');
         printResult('Ampere.IQ-Cloud HTTP', $values);
     }
@@ -27,7 +27,7 @@ try {
             $parameters['heizstabAuth']['cookieDir'] = sys_get_temp_dir() . '/coh-task-access-test';
             unset($parameters['heizstabAuth']['cookieFile']);
         }
-        $client = TaskAccess::heizstabLocal($parameters, __DIR__);
+        $client = TaskAccess::heizstabLocal($parameters, dirname(__DIR__));
         $values = array_merge($client->setup(), $client->data());
         printResult('Heizstab lokal HTTPS', selectHeizstabValues($values));
     }

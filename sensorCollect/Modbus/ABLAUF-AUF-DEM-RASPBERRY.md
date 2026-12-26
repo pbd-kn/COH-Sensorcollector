@@ -183,8 +183,8 @@ Zähler bleiben absolut; Differenzen berechnet die History-API.
 | Einstieg | Zweck |
 |---|---|
 | `collect.php` / `collect.service` | Konfigurierte Sensoren lesen und speichern; gemeinsame Ansichten nutzen |
-| `execScripts/json-inverter-modbus-loop.php` | Manuelle Abfrage derselben Werte und Gruppen wie im Collector |
-| `execScripts/json-solar-iqexport-loop.php` | Derselbe manuelle Modbus-Test mit IQBox-Standardprofil |
+| `execScripts/test/json-inverter-modbus-loop.php` | Manuelle Abfrage derselben Werte und Gruppen wie im Collector |
+| `execScripts/test/json-solar-iqexport-loop.php` | Derselbe manuelle Modbus-Test mit IQBox-Standardprofil |
 | `var/www/html/api/coh/iqbox-modbus.php` | Bestehender HTTP-Zugriff auf den nativen Snapshot |
 
 Der Loop verwendet ebenfalls `ModbusSensorValues`: `live`, `today`, `lifetime`
@@ -198,11 +198,11 @@ zusätzliche Metadatenhülle. `info NAME` ergänzt Host, Zeitpunkt und Einheit.
 Profil, einschließlich Untergruppen, Einheiten, Registeradressen und
 `groupDescriptions`. Neue Definitionen erscheinen automatisch. Diese Befehle
 greifen nicht auf Geräte zu. Beispiel ohne gestarteten Loop:
-`php execScripts/json-inverter-modbus-loop.php --help ampere-storagepro`.
+`php execScripts/test/json-inverter-modbus-loop.php --help ampere-storagepro`.
 Die Befehle sind für beide Profile identisch; Port und Unit-ID sind nur beim
 manuellen Test als CLI-Argumente einstellbar.
 
-Beide Programme verwenden `execScripts/ModbusLoop.php`. Der IQBox-Einstieg
+Beide Programme verwenden `execScripts/test/ModbusLoop.php`. Der IQBox-Einstieg
 verwendet standardmäßig `ampere-storagepro` und `iqbox>`, der Inverter-Einstieg
 `saj-h2` und `inverter>`. `--once=NAME` gibt ohne interaktive Schleife genau
 eine Auswahl aus. Der IQBox-Standardhost kommt aus `iqBoxModbus.host` in der
@@ -244,10 +244,10 @@ Ordner `Modbus/` vorher sichern und gemeinsam übertragen. Danach
 `sudo -n systemctl restart collect.service` ausführen und den Status prüfen.
 Die beiden entfernten Service-Dateien dürfen nicht in `Sensor/` liegen,
 weil der Collector dort alle PHP-Dateien lädt. Der geänderte Loop gehört nach
-`/home/peter/scripts/coh/execScripts/`, zusammen mit den dazugehörigen Profilen
+`/home/peter/scripts/coh/execScripts/test/`, zusammen mit den dazugehörigen Profilen
 und der gemeinsamen Aufbereitung unter `sensorcollect/Modbus/`.
 Beide Loop-Einstiege benötigen außerdem die gemeinsame Datei
-`execScripts/ModbusLoop.php` im selben Zielverzeichnis. Die unveränderten
+`execScripts/test/ModbusLoop.php` im selben Zielverzeichnis. Die unveränderten
 API-Einstiege bleiben erhalten.
 
 ## 8. Woher stammen die Registeradressen?

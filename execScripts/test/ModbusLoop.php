@@ -15,7 +15,7 @@ if (PHP_SAPI !== 'cli') {
     exit("Nur fuer die Kommandozeile.\n");
 }
 
-foreach ([__DIR__ . '/../sensorcollect/Modbus/bootstrap.php', __DIR__ . '/../sensorCollect/Modbus/bootstrap.php'] as $bootstrap) {
+foreach ([dirname(__DIR__) . '/../sensorcollect/Modbus/bootstrap.php', dirname(__DIR__) . '/../sensorCollect/Modbus/bootstrap.php'] as $bootstrap) {
     if (is_file($bootstrap)) {
         require_once $bootstrap;
         break;

@@ -26,7 +26,7 @@ declare(strict_types=1);
 date_default_timezone_set('Europe/Berlin');
 
 $options = parseCliOptions($argv);
-$paramsFile = (string) ($options['params'] ?? (__DIR__ . '/task_tasmota_params.json'));
+$paramsFile = (string) ($options['params'] ?? (dirname(__DIR__) . '/task_tasmota_params.json'));
 $params = loadJsonFile($paramsFile);
 $localConfig = is_array($params['local'] ?? null) ? $params['local'] : [];
 $httpConfig = is_array($params['http'] ?? null) ? $params['http'] : [];
@@ -36,8 +36,8 @@ $deviceUrl = normalizeBaseUrl((string) ($options['url'] ?? ($localConfig['device
 $httpBaseUrl = normalizeBaseUrl((string) ($options['http-url'] ?? ($httpConfig['baseUrl'] ?? 'http://192.168.178.49')));
 $httpPath = '/' . ltrim((string) ($options['http-path'] ?? ($httpConfig['path'] ?? '/api/coh/tasmota.php')), '/');
 $envToken = getenv('COH_API_TOKEN');
-if ((!is_string($envToken) || trim($envToken) === '') && is_readable(dirname(__DIR__).'/.env.local')) {
-    $localEnv = parse_ini_file(dirname(__DIR__).'/.env.local', false, INI_SCANNER_RAW);
+if ((!is_string($envToken) || trim($envToken) === '') && is_readable(dirname(__DIR__, 2).'/.env.local')) {
+    $localEnv = parse_ini_file(dirname(__DIR__, 2).'/.env.local', false, INI_SCANNER_RAW);
     $envToken = is_array($localEnv) ? ($localEnv['COH_API_TOKEN'] ?? '') : '';
 }
 $httpToken = trim((string) ($options['token'] ?? ($httpConfig['token'] ?? $envToken)));
@@ -107,7 +107,7 @@ try {
             continue;
         }
         if ($lower === 'raw') {
-            $file = __DIR__ . '/tasmota-status-' . date('Ymd-His') . '.json';
+            $file = dirname(__DIR__) . '/tasmota-status-' . date('Ymd-His') . '.json';
             $json = json_encode($rawData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             if ($json === false || file_put_contents($file, $json . PHP_EOL, LOCK_EX) === false) {
                 echo 'WARNUNG: Raw-JSON konnte nicht geschrieben werden.' . PHP_EOL;

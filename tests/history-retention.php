@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use PbdKn\cohSensorcollector\HistoryRetention;
 
-require __DIR__.'/../sensorCollect/HistoryRetention.php';
+require __DIR__.'/../execScripts/HistoryRetention.php';
 function verifyRetention(bool $ok, string $test): void
 {
     if (!$ok) throw new RuntimeException($test);

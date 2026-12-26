@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 // Loopback sockets only: no connection to a heater.
 require __DIR__ . '/km271-protocol-test.php';
-require_once __DIR__ . '/../sensorCollect/autoload.php';
+$root = dirname(__DIR__, 2);
+$collector = is_dir($root.'/sensorCollect') ? $root.'/sensorCollect' : $root.'/sensorcollect';
+require_once $collector . '/autoload.php';
 
 use PbdKn\cohSensorcollector\Sensor\Km271\Km271Schedule;
 use PbdKn\cohSensorcollector\Sensor\Km271\Protocol3964R as ScheduleProtocol;

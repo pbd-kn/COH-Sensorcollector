@@ -3,14 +3,14 @@ declare(strict_types=1);
 
 use PbdKn\CohSensorcollector\Km271\Protocol3964R;
 
-require_once __DIR__ . '/Km271/Protocol3964R.php';
+require_once dirname(__DIR__) . '/Km271/Protocol3964R.php';
 
 $options = getopt('', ['host::', 'port::', 'duration::', 'timeout::', 'log::', 'help']);
 $host = (string) ($options['host'] ?? '192.168.178.70');
 $port = (int) ($options['port'] ?? 8234);
 $duration = (float) ($options['duration'] ?? 60.0);
 $telegramTimeout = (float) ($options['timeout'] ?? 4.0);
-$logfile = (string) ($options['log'] ?? (__DIR__ . '/km271-raw.log'));
+$logfile = (string) ($options['log'] ?? (dirname(__DIR__) . '/km271-raw.log'));
 
 if (isset($options['help'])) {
     echo "Rein lesender KM271/3964R-Test; keine Nutztelegramme werden gesendet.\n\n";

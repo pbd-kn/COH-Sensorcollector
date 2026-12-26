@@ -22,7 +22,7 @@ declare(strict_types=1);
 date_default_timezone_set('Europe/Berlin');
 
 $options = parseCliOptions($argv);
-$paramsFile = (string)($options['params'] ?? (__DIR__ . '/task_heizstab_params.json'));
+$paramsFile = (string)($options['params'] ?? (dirname(__DIR__) . '/task_heizstab_params.json'));
 $params = loadJsonFile($paramsFile);
 $authConfig = is_array($params['heizstabAuth'] ?? null) ? $params['heizstabAuth'] : [];
 
@@ -1104,7 +1104,7 @@ function writeRawJsonFiles(array $rawData): array
 
     foreach ($rawData as $source => $data) {
         $baseName = $source === 'data.jsn' ? 'json-heizstab-data-raw.json' : 'json-heizstab-setup-raw.json';
-        $file = __DIR__ . '/' . $baseName;
+        $file = dirname(__DIR__) . '/' . $baseName;
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false) {
             throw new RuntimeException("Raw JSON fuer $source konnte nicht codiert werden: " . json_last_error_msg());

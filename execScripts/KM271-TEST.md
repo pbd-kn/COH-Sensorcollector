@@ -10,10 +10,10 @@ KM271.
 ## Start
 
 ```bash
-php execScripts/km271-protocol-test.php
-php execScripts/km271-handshake-test.php
-php execScripts/km271-listen.php --duration=120
-php execScripts/json-buderus-km271-loop.php
+php execScripts/test/km271-protocol-test.php
+php execScripts/test/km271-handshake-test.php
+php execScripts/test/km271-listen.php --duration=120
+php execScripts/test/json-buderus-km271-loop.php
 ```
 
 `km271-handshake-test.php` sendet einmalig nur `STX` und erwartet `DLE`. Damit

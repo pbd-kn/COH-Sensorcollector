@@ -14,7 +14,7 @@ declare(strict_types=1);
  */
 
 $options = parseCliOptions($argv);
-$paramsFile = (string)($options['params'] ?? (__DIR__ . '/task_heizstab_params.json'));
+$paramsFile = (string)($options['params'] ?? (dirname(__DIR__) . '/task_heizstab_params.json'));
 $params = loadJsonFile($paramsFile);
 $apiConfig = is_array($params['heizstabApi'] ?? null) ? $params['heizstabApi'] : [];
 $apiMode = filterBool($options['api'] ?? ($apiConfig['enabled'] ?? false)) || isset($options['serial']) || isset($options['token']);

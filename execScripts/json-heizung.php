@@ -65,8 +65,6 @@ $heizstabControl = [
 ];
 $logger->Info("Restart json-heizung Logfile $logf paramsFile $paramsFile");
 
-$logfile="";
-$logfileHandle;
 $aktData = [];
 $setupData = [];
 $hystereseSoll=40; // wenn heizen eingeschaltet wird, so muss der füllstand des Akkus mindestens
@@ -835,20 +833,6 @@ while (true) { //endlos Schleife wird mit break abgebrochen
   //Parameter lesen evtl. Stopp
   if (file_exists($paramsFile)) {
         $params = json_decode(file_get_contents($paramsFile), true);
-        if (isset($params['logfile'])&&$params['logfile']!="") {
-            $logfile = $params['logfile'] ?? null;
-            $logfileHandle = null;
-            if ($logfile) {
-                $dir = dirname($logfile);
-                // nur öffnen, wenn Verzeichnis existiert und beschreibbar ist
-                if (is_dir($dir) && is_writable($dir)) {
-                    $logfileHandle = @fopen($logfile, 'a');
-                }
-            } else {
-              $logfile="";
-              unset($logfileHandle);
-            }
-        }
 
         if (isset($params['stop']) && $params['stop'] === true) {
             $logger->Info("Task stopped by parameter.");            echo "Task stopped by parameter.";
@@ -981,9 +965,6 @@ while (true) { //endlos Schleife wird mit break abgebrochen
   $currentDateTime->add(new DateInterval('PT' . $sleepTime . 'S'));
   $w=$currentDateTime->format('Y-m-d H:i:s');
   $logger->Info(date('d.m.Y H:i:s')." it: $iteration sleep bis: $w Batt $stateBatterieLog hysterese $hysterese\n");
-  if (isset($logfileHandle)) fclose($logfileHandle);
-  $logfile="";
-  unset($logfileHandle);
 
   sleep($sleepTime); // Warte Repeat Minuten pro Iteration
   

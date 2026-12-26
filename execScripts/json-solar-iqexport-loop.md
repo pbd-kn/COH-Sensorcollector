@@ -6,10 +6,10 @@
 `saj-h2` und `inverter>`. Beide lesen ausschließlich über Modbus.
 
 ```sh
-php json-solar-iqexport-loop.php
-php json-solar-iqexport-loop.php 192.168.178.30
-php json-solar-iqexport-loop.php --help
-php json-solar-iqexport-loop.php 192.168.178.30 --once=pv
+php test/json-solar-iqexport-loop.php
+php test/json-solar-iqexport-loop.php 192.168.178.30
+php test/json-solar-iqexport-loop.php --help
+php test/json-solar-iqexport-loop.php 192.168.178.30 --once=pv
 ```
 
 Die Beispiel-IP durch die Adresse der IQBox ersetzen. Ohne Adresse wird
@@ -56,7 +56,7 @@ nicht mehr verfügbar. `--once=NAME` bleibt als rein lesende Einzelabfrage
 erhalten. Die Cloud-Zugriffsklasse in `TaskAccess.php` ist davon unabhängig.
 
 Auf dem Raspberry gehören beide Einstiege und `ModbusLoop.php` nach
-`/home/peter/scripts/coh/execScripts/`. Die gemeinsamen Modbus-Klassen und
+`/home/peter/scripts/coh/execScripts/test/`. Die gemeinsamen Modbus-Klassen und
 Profile müssen unter `/home/peter/scripts/coh/sensorcollect/Modbus/` liegen.
 Vorhandene Dateien vor der Übertragung sichern. Einen laufenden Loop mit `q`
 beenden und neu starten; für diese Testprogramme gibt es keinen Dienstneustart.

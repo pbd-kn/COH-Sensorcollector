@@ -52,7 +52,7 @@ function exact($socket, int $length): string
 
 function runModbusLoop(array $arguments, string $input = '', string $script = 'json-inverter-modbus-loop.php'): array
 {
-    $process = proc_open([PHP_BINARY, __DIR__ . '/../execScripts/' . $script, ...$arguments],
+    $process = proc_open([PHP_BINARY, __DIR__ . '/../execScripts/test/' . $script, ...$arguments],
         [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     check(is_resource($process), 'Loop-Testprozess konnte nicht starten.');
     fwrite($pipes[0], $input);

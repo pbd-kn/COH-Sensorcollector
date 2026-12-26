@@ -144,7 +144,7 @@ als Nullwerte gespeichert.
 Aus dem Repository:
 
 ```sh
-php execScripts/json-inverter-modbus-loop.php HOST 502 1 saj-h2
+php execScripts/test/json-inverter-modbus-loop.php HOST 502 1 saj-h2
 ```
 
 `HOST` durch die Geräteadresse ersetzen; HTTP-/HTTPS-Adressen liefern wie im
@@ -179,22 +179,22 @@ Unterwerte erscheinen automatisch. Diese Befehle greifen nicht auf das Gerät zu
 Die Hilfe ist auch ohne gestartete Schleife verfügbar:
 
 ```sh
-php execScripts/json-inverter-modbus-loop.php --help saj-h2
-php execScripts/json-inverter-modbus-loop.php --help ampere-storagepro
+php execScripts/test/json-inverter-modbus-loop.php --help saj-h2
+php execScripts/test/json-inverter-modbus-loop.php --help ampere-storagepro
 ```
 
 Für die IQBox gibt es den gleichwertigen Einstieg
-`execScripts/json-solar-iqexport-loop.php`. Sein Standardprofil ist
+`execScripts/test/json-solar-iqexport-loop.php`. Sein Standardprofil ist
 `ampere-storagepro`; der Standardhost stammt aus `iqBoxModbus.host` der
 Task-Konfiguration, sofern vorhanden. Ein expliziter Host hat Vorrang:
 
 ```sh
-php execScripts/json-solar-iqexport-loop.php HOST
-php execScripts/json-solar-iqexport-loop.php HOST --once=pv
-php execScripts/json-solar-iqexport-loop.php --help
+php execScripts/test/json-solar-iqexport-loop.php HOST
+php execScripts/test/json-solar-iqexport-loop.php HOST --once=pv
+php execScripts/test/json-solar-iqexport-loop.php --help
 ```
 
-Beide Einstiege verwenden `execScripts/ModbusLoop.php`. Dieser Dateiname muss
+Beide Einstiege verwenden `execScripts/test/ModbusLoop.php`. Dieser Dateiname muss
 zusammen mit den beiden Programmen installiert werden. Der frühere
 Cloud-Export hinter dem IQBox-Dateinamen ist ersetzt; Cloud-spezifische
 Exportoptionen gibt es in diesem lokalen Testprogramm nicht mehr.
@@ -261,10 +261,10 @@ Benötigte Dateien an diese Installationsorte übertragen:
   `WechselricherSensorService.php` aus dem Raspberry-Verzeichnis `Sensor/`
   entfernen. Der Collector lädt dort jede PHP-Datei automatisch.
 - Bei CLI-Nutzung: `execScripts/AmpereStorageProModbus.php` und
-  `execScripts/json-inverter-modbus-loop.php` nach
-  `/home/peter/scripts/coh/execScripts/`.
-- Für die gemeinsamen Testprogramme auch `execScripts/ModbusLoop.php` und
-  `execScripts/json-solar-iqexport-loop.php` in dasselbe Verzeichnis übertragen.
+  `execScripts/test/json-inverter-modbus-loop.php` nach
+  `/home/peter/scripts/coh/execScripts/test/`.
+- Für die gemeinsamen Testprogramme auch `execScripts/test/ModbusLoop.php` und
+  `execScripts/test/json-solar-iqexport-loop.php` in dasselbe Verzeichnis übertragen.
 - Bei Nutzung der vorhandenen IQBox-HTTP-API:
   `var/www/html/api/coh/AmpereStorageProModbus.php` und `iqbox-modbus.php`
   nach `/var/www/html/api/coh/`.

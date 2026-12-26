@@ -4,6 +4,8 @@ Der Collector speichert weiterhin die Messungen. Die Bereinigung übernimmt
 `execScripts/history-retention.php` unter dem Benutzer peter. Der Cronjob prüft
 täglich um 04:17 Uhr Ortszeit, ob der Monat bereits in `tl_coh_history_cleanup`
 eingetragen ist. Nach Ausfall oder Fehler folgt am nächsten Tag ein neuer Versuch.
+Das Cron-Script lädt die Bereinigungslogik aus `execScripts/HistoryRetention.php`.
+Beide Dateien müssen im selben Verzeichnis liegen.
 Die frühere Klasse SensorHistoryCleanup wird vom Collector nicht mehr aufgerufen.
 
 ## Bericht im Frontend

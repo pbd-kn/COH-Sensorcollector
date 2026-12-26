@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 use PbdKn\CohSensorcollector\Km271\Protocol3964R;
 
-require_once __DIR__ . '/Km271/Protocol3964R.php';
+require_once dirname(__DIR__) . '/Km271/Protocol3964R.php';
 
 $options = getopt('', ['host::', 'port::', 'timeout::', 'help']);
 $host = (string) ($options['host'] ?? '192.168.178.70');

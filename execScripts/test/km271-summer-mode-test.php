@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/Km271/Km271Decoder.php';
-$collector = is_dir(__DIR__ . '/../sensorCollect') ? 'sensorCollect' : 'sensorcollect';
-require_once __DIR__ . '/../' . $collector . '/Sensor/Km271/Km271Decoder.php';
-require_once __DIR__ . '/../' . $collector . '/Sensor/SensorFetcherInterface.php';
-require_once __DIR__ . '/../' . $collector . '/Sensor/BuderusKm271SensorService.php';
+require_once dirname(__DIR__) . '/Km271/Km271Decoder.php';
+$collector = is_dir(dirname(__DIR__) . '/../sensorCollect') ? 'sensorCollect' : 'sensorcollect';
+require_once dirname(__DIR__) . '/../' . $collector . '/Sensor/Km271/Km271Decoder.php';
+require_once dirname(__DIR__) . '/../' . $collector . '/Sensor/SensorFetcherInterface.php';
+require_once dirname(__DIR__) . '/../' . $collector . '/Sensor/BuderusKm271SensorService.php';
 
 foreach ([
     PbdKn\CohSensorcollector\Km271\Km271Decoder::class,

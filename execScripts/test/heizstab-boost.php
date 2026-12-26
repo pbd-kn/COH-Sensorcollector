@@ -38,7 +38,7 @@ if (!in_array($command, ['ein', 'aus', 'on', 'off', 'booston', 'boostoff', 'boos
 }
 
 $enable = in_array($command, ['ein', 'on', 'booston', 'boost'], true);
-$paramsFile = (string)($options['params'] ?? (__DIR__ . '/task_heizstab_params.json'));
+$paramsFile = (string)($options['params'] ?? (dirname(__DIR__) . '/task_heizstab_params.json'));
 
 try {
     $params = array_replace_recursive(DEFAULT_PARAMS, loadOptionalJsonFile($paramsFile));

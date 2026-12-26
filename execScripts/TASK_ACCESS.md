@@ -166,8 +166,8 @@ $local->setPower(0);                 // ausschalten
 Der Test fuehrt keine Schreibzugriffe aus:
 
 ```bash
-php task-access-test.php all
-php task-access-test.php ampere
-php task-access-test.php cloud
-php task-access-test.php local
+php test/task-access-test.php all
+php test/task-access-test.php ampere
+php test/task-access-test.php cloud
+php test/task-access-test.php local
 ```

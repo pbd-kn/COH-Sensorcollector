@@ -4,8 +4,8 @@ declare(strict_types=1);
 use PbdKn\CohSensorcollector\Km271\Protocol3964R;
 use PbdKn\CohSensorcollector\Km271\Km271Decoder;
 
-require_once __DIR__ . '/Km271/Protocol3964R.php';
-require_once __DIR__ . '/Km271/Km271Decoder.php';
+require_once dirname(__DIR__) . '/Km271/Protocol3964R.php';
+require_once dirname(__DIR__) . '/Km271/Km271Decoder.php';
 
 /*
  * Interaktiver, rein lesender Test fuer Buderus KM271.
@@ -22,7 +22,7 @@ $collectSeconds = (float) ($options['duration'] ?? 30.0);
 $telegramTimeout = (float) ($options['timeout'] ?? 4.0);
 $debug = filterBool($options['debug'] ?? false);
 $logMode = filterBool($options['log-mode'] ?? true);
-$logfile = (string) ($options['log'] ?? (__DIR__ . '/km271-raw.log'));
+$logfile = (string) ($options['log'] ?? (dirname(__DIR__) . '/km271-raw.log'));
 
 if (isset($options['help'])) {
     printHelp();
@@ -109,7 +109,7 @@ while (true) {
         continue;
     }
     if ($lower === 'raw' || $lower === 'save' || $lower === 'speichern') {
-        $file = __DIR__ . '/km271-snapshot-' . date('Ymd-His') . '.json';
+        $file = dirname(__DIR__) . '/km271-snapshot-' . date('Ymd-His') . '.json';
         if (file_put_contents($file, encodeJson(buildSnapshot($telegrams)) . PHP_EOL, LOCK_EX) === false) {
             echo "WARNUNG: Snapshot konnte nicht geschrieben werden.\n";
         } else {

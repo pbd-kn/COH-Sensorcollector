@@ -1,7 +1,6 @@
 {
     "stop":  false,
     "repeat":  "10",
-    "logfile":  "./heizstabserver.log",
     "Heizintervalle":  [
                            {
                                "an":  "08:00",

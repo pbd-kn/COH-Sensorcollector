@@ -4,7 +4,7 @@ declare(strict_types=1);
 use PbdKn\cohSensorcollector\HistoryRetention;
 
 if (PHP_SAPI !== 'cli') exit(1);
-require_once (is_dir(__DIR__.'/../sensorcollect') ? __DIR__.'/../sensorcollect' : __DIR__.'/../sensorCollect').'/HistoryRetention.php';
+require_once __DIR__.'/HistoryRetention.php';
 
 function backupHistory(): string
 {
@@ -31,7 +31,7 @@ try {
         echo backupHistory().PHP_EOL;
         exit(0);
     }
-    $client = parse_ini_file(getenv('HOME').'/.my.cnf', true, INI_SCANNER_RAW)['client'] ?? [];
+    $client = parse_ini_file(getenv('HOME').'/.my.cnf', true, INI_SCANNER_RAW)['client'] ?? [];  // liest zugangsdaten zu mariadb 
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     $db = new mysqli('localhost', $client['user'], $client['password'], 'co5_solar');
     $db->set_charset('utf8mb4');

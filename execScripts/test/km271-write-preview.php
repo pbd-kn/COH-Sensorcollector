@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-$autoload = is_file(__DIR__ . '/../sensorcollect/autoload.php')
-    ? __DIR__ . '/../sensorcollect/autoload.php'
-    : __DIR__ . '/../sensorCollect/autoload.php';
+$autoload = is_file(dirname(__DIR__) . '/../sensorcollect/autoload.php')
+    ? dirname(__DIR__) . '/../sensorcollect/autoload.php'
+    : dirname(__DIR__) . '/../sensorCollect/autoload.php';
 require_once $autoload;
 
 use PbdKn\cohSensorcollector\Sensor\Km271\Km271WriteCommandEncoder;

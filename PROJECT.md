@@ -4,9 +4,9 @@ Stand: 18.07.2026
 
 ## IQBox und Wechselrichter manuell testen
 
-`execScripts/json-solar-iqexport-loop.php` liest jetzt die IQBox direkt per
-Modbus, `execScripts/json-inverter-modbus-loop.php` den Wechselrichter. Beide
-verwenden `execScripts/ModbusLoop.php` und dieselben Profilgruppen wie der
+`execScripts/test/json-solar-iqexport-loop.php` liest jetzt die IQBox direkt per
+Modbus, `execScripts/test/json-inverter-modbus-loop.php` den Wechselrichter. Beide
+verwenden `execScripts/test/ModbusLoop.php` und dieselben Profilgruppen wie der
 Collector. Befehle sind unter anderem `pv`, `live`, `today`, `lifetime`,
 `groups`, `list` und `help`. `--once=NAME` liefert genau eine Auswahl als JSON.
 
@@ -157,7 +157,7 @@ Tests erforderlich.
 Folgende Aufrufe wurden erfolgreich getestet:
 
 - `php execScripts/json-heizung.php cloud-test`
-- `php execScripts/task-access-test.php all`
+- `php execScripts/test/task-access-test.php all`
 
 Dabei funktionierten:
 

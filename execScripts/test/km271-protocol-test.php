@@ -4,8 +4,8 @@ declare(strict_types=1);
 use PbdKn\CohSensorcollector\Km271\Protocol3964R;
 use PbdKn\CohSensorcollector\Km271\Km271Decoder;
 
-require_once __DIR__ . '/Km271/Protocol3964R.php';
-require_once __DIR__ . '/Km271/Km271Decoder.php';
+require_once dirname(__DIR__) . '/Km271/Protocol3964R.php';
+require_once dirname(__DIR__) . '/Km271/Km271Decoder.php';
 
 testValidTelegramWithEscapedDle();
 testInvalidChecksumIsRejected();

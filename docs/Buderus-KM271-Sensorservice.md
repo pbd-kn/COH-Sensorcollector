@@ -87,7 +87,7 @@ die HTTP-API geladen wird. Bei OPcache mit deaktivierter Dateiprüfung muss
 der Cache des zuständigen PHP-Webprozesses erneuert werden. Danach die
 Contao-Seite neu laden, damit sie den erweiterten Katalog abruft.
 
-Offline-Prüfung: `php execScripts/km271-write-command-test.php`.
+Offline-Prüfung: `php execScripts/test/km271-write-command-test.php`.
 
 ## Raspberry Pi
 
@@ -104,7 +104,7 @@ angezeigt. JSON und Schreibkatalog verwenden `Sommergrenze`. Der alte Schlüssel
 bestehenden Einzelwert-Konfigurationen und Schreibaufrufen akzeptiert; neue
 Ausgaben enthalten ausschließlich `Sommergrenze`. Die Webseite zeigt den Status als Klartext an.
 
-Pruefung: `php execScripts/km271-summer-mode-test.php`.
+Pruefung: `php execScripts/test/km271-summer-mode-test.php`.
 
 Diese Dateien müssen gemeinsam nach
 `/home/peter/scripts/coh/sensorcollect/Sensor/` übertragen werden:
